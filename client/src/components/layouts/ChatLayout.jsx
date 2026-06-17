@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useUser } from '../../contexts/UserContext';
 import { Avatar } from '../ui/Avatar';
-import { Search, X, Menu, Globe2, User } from 'lucide-react';
+import { Search, X, Menu, Globe2, User, Phone } from 'lucide-react';
+import { useCall } from '../../contexts/CallContext';
 
 export const ChatLayout = ({ activeUsers, children }) => {
     const { username, setUsername } = useUser();
+    const { startCall } = useCall();
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
     const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
@@ -35,12 +37,21 @@ export const ChatLayout = ({ activeUsers, children }) => {
 
                 <div className="flex-1 overflow-y-auto mt-2 pb-4">
                     {activeUsers.map(user => (
-                        <div key={user} className="flex items-center gap-3 p-3 hover:bg-gray-50 cursor-pointer transition-colors px-4">
-                            <Avatar name={user} active={true} />
-                            <div className="flex-1 min-w-0">
-                                <h4 className="font-semibold text-gray-900 truncate text-sm md:text-base">{user} {user === username ? '(You)' : ''}</h4>
+                        <div key={user.socketId} className="flex items-center gap-3 p-3 hover:bg-gray-50 transition-colors px-4 group">
+                            <Avatar name={user.username} active={true} />
+                            <div className="flex-1 min-w-0 cursor-pointer">
+                                <h4 className="font-semibold text-gray-900 truncate text-sm md:text-base">{user.username} {user.username === username ? '(You)' : ''}</h4>
                                 <p className="text-[11px] md:text-xs text-gray-500 truncate">Active now</p>
                             </div>
+                            {user.username !== username && (
+                                <button 
+                                    onClick={() => startCall(user)}
+                                    className="w-8 h-8 rounded-full bg-green-100 text-green-600 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-green-200 shrink-0"
+                                    title={`Call ${user.username}`}
+                                >
+                                    <Phone className="w-4 h-4" />
+                                </button>
+                            )}
                         </div>
                     ))}
                 </div>

@@ -1,5 +1,5 @@
 const { performance } = require('perf_hooks');
-const { addUser, removeUser, getUser, getUsersInRoom } = require('./userState');
+const { addUser, removeUser, getUser, getUsersInRoom, isInCall, setActiveCall, clearActiveCall, getActiveCall } = require('./userState');
 const { getHistory, saveMessage } = require('../models/messageModel');
 const { getReactionsForMessages, saveReaction, removeReaction } = require('../models/reactionModel');
 
@@ -100,8 +100,47 @@ module.exports = (io) => {
             });
         });
 
+        socket.on('call_offer', ({ targetSocketId, offer, callerName }) => {
+            if (isInCall(targetSocketId)) {
+                return socket.emit('call_busy');
+            }
+            setActiveCall(socket.id, targetSocketId);
+            io.to(targetSocketId).emit('call_incoming', { callerSocketId: socket.id, callerName, offer });
+        });
+
+        socket.on('call_answer', ({ callerSocketId, answer }) => {
+            io.to(callerSocketId).emit('call_accepted', { answer });
+        });
+
+        socket.on('ice_candidate', ({ targetSocketId, candidate }) => {
+            io.to(targetSocketId).emit('ice_candidate', { candidate });
+        });
+
+        socket.on('call_reject', ({ callerSocketId }) => {
+            clearActiveCall(socket.id);
+            io.to(callerSocketId).emit('call_rejected');
+        });
+
+        socket.on('call_unavailable', ({ callerSocketId }) => {
+            clearActiveCall(socket.id);
+            io.to(callerSocketId).emit('call_unavailable');
+        });
+
+        socket.on('call_end', ({ targetSocketId }) => {
+            clearActiveCall(socket.id);
+            if (targetSocketId) {
+                io.to(targetSocketId).emit('call_ended');
+            }
+        });
+
         socket.on('disconnect', () => {
             console.log(`[-] User disconnected: ${socket.id}`);
+            const partnerId = getActiveCall(socket.id);
+            if (partnerId) {
+                io.to(partnerId).emit('call_ended');
+                clearActiveCall(socket.id);
+            }
+
             const user = getUser(socket.id);
             if (user) {
                 removeUser(socket.id);

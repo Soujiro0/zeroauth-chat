@@ -278,7 +278,7 @@ export const MessageInput = ({ setPendingUploads, roomId }) => {
                         </div>
 
                         <button type="button" onClick={sendAudio} disabled={isUploading} className="p-2 sm:p-2.5 text-white bg-messenger hover:bg-blue-600 disabled:bg-blue-300 rounded-full transition-colors shadow-md">
-                            {isUploading ? <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" /> : <SendHorizontal className="w-4 h-4 sm:w-5 sm:h-5 translate-x-[-1px] translate-y-[1px]" />}
+                            {isUploading ? <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" /> : <SendHorizontal className="w-4 h-4 sm:w-5 sm:h-5 -translate-x-px translate-y-px" />}
                         </button>
                     </div>
                 </div>
