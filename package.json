@@ -1,6 +1,6 @@
 {
   "name": "zeroauth-chat",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Instant real-time chat with zero account registration needed. Powered by device-bound UUIDs, live channel grids, WebRTC calling, and 7-day auto-pruning.",
   "main": "server.js",
   "scripts": {

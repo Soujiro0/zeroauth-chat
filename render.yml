@@ -1,0 +1,40 @@
+# ============================================================================
+# Render Blueprint Configuration (`render.yml`)
+# Deploys ZeroAuth Chat using our Multi-Stage Docker Container & Persistent Disk
+# ============================================================================
+services:
+  - type: web
+    name: zeroauth-chat
+    env: docker
+    dockerfilePath: docker/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /
+    disks:
+      - name: uploads-disk
+        mountPath: /app/uploads
+        sizeGB: 1
+    envVars:
+      - key: PORT
+        value: 5000
+      - key: NODE_ENV
+        value: production
+      - key: DM_PRUNE_DAYS
+        value: 7
+      # ======================================================================
+      # Decoupled MySQL Database Connection Configuration
+      # ======================================================================
+      # Since your database is decoupled (hosted externally on Aiven, PlanetScale,
+      # TiDB Cloud, AWS RDS, or self-hosted), `sync: false` instructs Render to
+      # prompt for and securely preserve your exact database coordinates from
+      # the Render Dashboard without overwriting them during Blueprint syncs.
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
