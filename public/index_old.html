@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Messenger Node</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    colors: {
+                        messenger: '#0084ff',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #d1d5db; }
+        
+        .animate-pop-in {
+            animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            transform-origin: bottom;
+        }
+        @keyframes popIn {
+            0% { opacity: 0; transform: translateY(10px) scale(0.95); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        
+        @keyframes typingBounce {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-4px); }
+        }
+        .animate-typing-bounce {
+            animation: typingBounce 1.4s infinite ease-in-out both;
+        }
+        .dot-1 { animation-delay: -0.32s; }
+        .dot-2 { animation-delay: -0.16s; }
+
+        /* Reaction Menu */
+        .reaction-menu {
+            position: fixed;
+            z-index: 100;
+            display: none;
+            background: white;
+            border-radius: 28px;
+            padding: 6px 8px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.15), 0 1px 4px rgba(0,0,0,0.08);
+            gap: 2px;
+            align-items: center;
+            transform: scale(0.3);
+            opacity: 0;
+            transition: transform 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.15s ease;
+            pointer-events: none;
+        }
+        .reaction-menu.visible {
+            display: flex;
+            transform: scale(1);
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .reaction-menu.animating-in {
+            display: flex;
+        }
+        .reaction-menu button {
+            width: 40px;
+            height: 40px;
+            font-size: 22px;
+            border: none;
+            background: transparent;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.15s ease, background 0.15s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+        .reaction-menu button:hover {
+            transform: scale(1.3);
+            background: #f3f4f6;
+        }
+        .reaction-menu button:active {
+            transform: scale(0.95);
+        }
+        .reaction-menu button.stagger {
+            animation: reactionStagger 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            opacity: 0;
+            transform: scale(0) translateY(8px);
+        }
+        @keyframes reactionStagger {
+            0% { opacity: 0; transform: scale(0) translateY(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Reaction badges on messages */
+        .reaction-badge-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 4px;
+        }
+        .reaction-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 2px 7px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.15s ease, box-shadow 0.15s ease;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+            user-select: none;
+            line-height: 1.4;
+        }
+        .reaction-badge:hover {
+            background: #f3f4f6;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        .reaction-badge.my-reaction {
+            border-color: #0084ff;
+            background: #eef6ff;
+        }
+        .reaction-badge .reaction-count {
+            font-size: 11px;
+            font-weight: 600;
+            color: #6b7280;
+        }
+        .reaction-badge.my-reaction .reaction-count {
+            color: #0084ff;
+        }
+
+        /* Dim overlay behind reaction menu */
+        .reaction-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 99;
+            background: rgba(0,0,0,0.08);
+            display: none;
+        }
+        .reaction-overlay.visible {
+            display: block;
+        }
+
+        /* Long-press visual feedback */
+        .long-press-active {
+            transform: scale(0.97);
+            transition: transform 0.15s ease;
+        }
+
+        /* Hover reaction trigger (desktop only) */
+        .msg-bubble-col {
+            position: relative;
+        }
+        .reaction-hover-trigger {
+            display: none;
+        }
+        @media (hover: hover) and (pointer: fine) {
+            .reaction-hover-trigger {
+                display: flex;
+                position: absolute;
+                top: 50%;
+                transform: translateY(-50%) scale(0.8);
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                background: white;
+                border: 1px solid #e5e7eb;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.15s ease, transform 0.15s ease, background 0.12s ease;
+                box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+                z-index: 5;
+            }
+            .reaction-hover-trigger svg {
+                width: 15px;
+                height: 15px;
+                color: #9ca3af;
+                transition: color 0.12s ease;
+            }
+            /* Hover on the FULL-WIDTH row triggers the icon */
+            .msg-row:hover .reaction-hover-trigger {
+                opacity: 1;
+                pointer-events: auto;
+                transform: translateY(-50%) scale(1);
+            }
+            .reaction-hover-trigger:hover {
+                background: #f3f4f6;
+                border-color: #d1d5db;
+            }
+            .reaction-hover-trigger:hover svg {
+                color: #6b7280;
+            }
+            .reaction-hover-trigger:active {
+                transform: translateY(-50%) scale(0.9);
+            }
+            /* Position: for own messages, icon on left of bubble; for others, on right */
+            .msg-row.msg-mine .reaction-hover-trigger {
+                left: -36px;
+            }
+            .msg-row.msg-other .reaction-hover-trigger {
+                right: -36px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-white text-gray-900 font-sans h-[100dvh] flex overflow-hidden selection:bg-messenger selection:text-white relative">
+
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-black/40 z-40 hidden opacity-0 transition-opacity duration-300 md:hidden"></div>
+
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-[280px] md:w-80 bg-white border-r border-gray-200 flex flex-col transform -translate-x-full md:relative md:translate-x-0 transition-transform duration-300 ease-in-out shrink-0 shadow-2xl md:shadow-none">
+        <div class="h-16 flex items-center justify-between px-4 pt-2 border-b md:border-none border-gray-100">
+            <h2 class="text-2xl font-bold">Chats</h2>
+            <button id="close-sidebar-btn" class="md:hidden p-2 text-gray-500 hover:bg-gray-100 rounded-full">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+        </div>
+        
+        <div class="px-4 py-2">
+            <div class="bg-gray-100 rounded-full flex items-center px-3 py-2">
+                <i data-lucide="search" class="w-4 h-4 text-gray-500 mr-2 shrink-0"></i>
+                <input type="text" placeholder="Search Messenger" class="bg-transparent outline-none text-sm w-full">
+            </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto mt-2" id="active-users-list">
+            <!-- Dynamic Users -->
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col bg-white relative min-w-0">
+        <header class="h-16 border-b border-gray-100 flex items-center justify-between px-3 sm:px-6 shadow-sm z-10 shrink-0">
+            <div class="flex items-center gap-2 sm:gap-3 overflow-hidden">
+                <button id="menu-btn" class="md:hidden p-2 -ml-1 text-messenger hover:bg-gray-50 rounded-full shrink-0">
+                    <i data-lucide="menu" class="w-6 h-6"></i>
+                </button>
+                <div class="relative shrink-0">
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-messenger/10 flex items-center justify-center text-messenger font-bold shadow-sm">
+                        <i data-lucide="globe-2" class="w-5 h-5"></i>
+                    </div>
+                    <div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></div>
+                </div>
+                <div class="min-w-0">
+                    <h3 class="font-bold text-gray-900 text-sm sm:text-base leading-tight truncate">Global Node</h3>
+                    <p class="text-[10px] sm:text-xs text-green-600 font-medium tracking-wide truncate">Active Now</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-1 sm:gap-2 bg-gray-50 rounded-full p-1 border border-gray-200 focus-within:border-messenger focus-within:ring-1 focus-within:ring-messenger transition-all shrink-0">
+                <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gray-200 flex items-center justify-center shrink-0">
+                    <i data-lucide="user" class="w-3 h-3 sm:w-4 sm:h-4 text-gray-600"></i>
+                </div>
+                <input id="username" type="text" placeholder="Set Name..." class="bg-transparent outline-none text-xs sm:text-sm w-20 sm:w-28 font-medium text-gray-700 placeholder-gray-400">
+            </div>
+        </header>
+
+        <div id="chat-box" class="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-6 space-y-1.5 sm:space-y-2 relative flex flex-col">
+            <div id="loading-history" class="text-center py-4 hidden">
+                <i data-lucide="loader-2" class="w-5 h-5 animate-spin mx-auto text-gray-400"></i>
+            </div>
+            
+            <div id="typing-indicator" class="flex w-full justify-start mt-2 hidden animate-pop-in shrink-0">
+                <div class="flex items-end max-w-[85%] sm:max-w-[70%] md:max-w-[60%]">
+                    <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gray-200 flex items-center justify-center shrink-0 mr-1.5 sm:mr-2 text-[10px] sm:text-xs font-bold text-gray-600 shadow-sm opacity-50">
+                        <i data-lucide="message-square" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+                    </div>
+                    <div class="flex flex-col">
+                        <div class="px-3 py-2 sm:px-4 sm:py-2 bg-gray-100 rounded-[20px] rounded-bl-[4px] border border-gray-200 flex items-center gap-1 w-fit h-[32px] sm:h-[36px]">
+                            <div class="w-1.5 h-1.5 bg-gray-500 rounded-full animate-typing-bounce dot-1"></div>
+                            <div class="w-1.5 h-1.5 bg-gray-500 rounded-full animate-typing-bounce dot-2"></div>
+                            <div class="w-1.5 h-1.5 bg-gray-500 rounded-full animate-typing-bounce"></div>
+                        </div>
+                        <span id="typing-text" class="text-[10px] sm:text-[11px] text-gray-400 ml-2 mt-0.5 font-medium tracking-wide"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <input type="file" id="image-input" accept="image/*" class="hidden">
+
+        <footer class="p-2 sm:p-4 bg-white border-t border-gray-100 shrink-0 relative">
+            <form id="chat-form" class="flex items-end gap-1.5 sm:gap-2 max-w-4xl mx-auto relative">
+                <button type="button" id="img-btn" class="p-2 sm:p-2.5 text-messenger hover:bg-gray-100 rounded-full transition-colors shrink-0" title="Send Image">
+                    <i data-lucide="image-plus" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                </button>
+                
+                <button type="button" id="mic-btn" class="p-2 sm:p-2.5 text-messenger hover:bg-gray-100 rounded-full transition-colors shrink-0" title="Send Voice Message">
+                    <i data-lucide="mic" class="w-5 h-5 sm:w-6 sm:h-6" id="mic-icon"></i>
+                </button>
+                
+                <div class="flex-1 bg-gray-100 rounded-3xl flex items-center p-0.5 sm:p-1 min-h-[40px] sm:min-h-[44px] relative">
+                    <input id="message-input" type="text" autocomplete="off" class="w-full bg-transparent px-3 sm:px-4 py-2 sm:py-2.5 outline-none text-[15px] sm:text-base text-gray-900 placeholder-gray-500" placeholder="Aa">
+                </div>
+                
+                <button type="submit" class="p-2 sm:p-2.5 text-messenger hover:bg-gray-100 rounded-full transition-colors shrink-0" title="Send Message">
+                    <i data-lucide="send-horizontal" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                </button>
+            </form>
+
+            <!-- Full-width Audio Overlay (Recording & Preview) -->
+            <div id="audio-overlay" class="absolute inset-0 bg-white z-20 flex items-center px-2 sm:px-4 hidden">
+                
+                <!-- State 1: Actively Recording -->
+                <div id="recording-state" class="flex items-center w-full justify-between h-full hidden max-w-4xl mx-auto">
+                    <button type="button" id="cancel-recording-btn" class="p-2 text-gray-500 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors shrink-0" title="Cancel Recording">
+                        <i data-lucide="trash-2" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                    </button>
+                    
+                    <div class="flex flex-col sm:flex-row items-center gap-1 sm:gap-3 flex-1 justify-center overflow-hidden">
+                        <div class="flex items-center gap-2">
+                            <div class="w-2.5 h-2.5 bg-red-500 rounded-full animate-pulse shrink-0"></div>
+                            <span class="text-sm font-medium text-gray-700 whitespace-nowrap hidden sm:block">Recording...</span>
+                        </div>
+                        <div id="visualizer" class="flex items-center gap-[3px] h-6 px-2">
+                            <div class="vis-bar w-1 bg-red-400 rounded-full h-1 transition-all duration-75"></div>
+                            <div class="vis-bar w-1 bg-red-400 rounded-full h-1 transition-all duration-75"></div>
+                            <div class="vis-bar w-1 bg-red-400 rounded-full h-1 transition-all duration-75"></div>
+                            <div class="vis-bar w-1 bg-red-400 rounded-full h-1 transition-all duration-75"></div>
+                            <div class="vis-bar w-1 bg-red-400 rounded-full h-1 transition-all duration-75"></div>
+                            <div class="vis-bar w-1 bg-red-400 rounded-full h-1 transition-all duration-75"></div>
+                        </div>
+                    </div>
+
+                    <button type="button" id="stop-recording-btn" class="p-2 text-messenger hover:bg-blue-50 rounded-full transition-colors shrink-0" title="Stop & Preview">
+                        <i data-lucide="stop-circle" class="w-6 h-6 sm:w-7 sm:h-7"></i>
+                    </button>
+                </div>
+
+                <!-- State 2: Previewing Audio -->
+                <div id="preview-state" class="flex items-center w-full justify-between h-full hidden max-w-4xl mx-auto">
+                    <button type="button" id="discard-preview-btn" class="p-2 text-gray-500 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors shrink-0" title="Discard">
+                        <i data-lucide="trash-2" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                    </button>
+                    
+                    <div class="flex items-center flex-1 mx-2 sm:mx-4 bg-gray-100 rounded-full px-2 py-1.5 sm:px-3 sm:py-2 max-w-sm">
+                        <button type="button" id="play-preview-btn" class="p-1.5 text-gray-700 hover:text-messenger transition-colors shrink-0">
+                            <i data-lucide="play" class="w-4 h-4 sm:w-5 sm:h-5" id="preview-play-icon"></i>
+                        </button>
+                        <div class="flex-1 mx-2 sm:mx-3 h-1.5 bg-gray-300 rounded-full relative cursor-pointer" id="preview-progress-container">
+                            <div id="preview-progress" class="absolute top-0 left-0 h-full w-0 bg-messenger rounded-full transition-all duration-75"></div>
+                        </div>
+                        <span id="preview-time" class="text-[11px] sm:text-xs text-gray-500 font-semibold w-8 sm:w-9 text-right shrink-0">0:00</span>
+                        <audio id="preview-audio" class="hidden" preload="metadata"></audio>
+                    </div>
+
+                    <button type="button" id="send-preview-btn" class="p-2 sm:p-2.5 text-white bg-messenger hover:bg-blue-600 rounded-full transition-colors shadow-md shrink-0" title="Send Audio">
+                        <i data-lucide="send" class="w-4 h-4 sm:w-5 sm:h-5 translate-x-[-1px] translate-y-[1px]"></i>
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Reaction Overlay & Menu -->
+    <div id="reaction-overlay" class="reaction-overlay"></div>
+    <div id="reaction-menu" class="reaction-menu" role="menu">
+        <button data-emoji="❤️" title="Love">❤️</button>
+        <button data-emoji="😂" title="Haha">😂</button>
+        <button data-emoji="😮" title="Wow">😮</button>
+        <button data-emoji="😢" title="Sad">😢</button>
+        <button data-emoji="😡" title="Angry">😡</button>
+        <button data-emoji="👍" title="Like">👍</button>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        const socket = io();
+        const chatForm = document.getElementById('chat-form');
+        const messageInput = document.getElementById('message-input');
+        const usernameInput = document.getElementById('username');
+        const chatBox = document.getElementById('chat-box');
+        const imageInput = document.getElementById('image-input');
+        const imgBtn = document.getElementById('img-btn');
+        const micBtn = document.getElementById('mic-btn');
+        const activeUsersList = document.getElementById('active-users-list');
+        const loadingHistory = document.getElementById('loading-history');
+        const typingIndicator = document.getElementById('typing-indicator');
+        const typingText = document.getElementById('typing-text');
+        
+        // Audio Overlay Elements
+        const audioOverlay = document.getElementById('audio-overlay');
+        const recordingState = document.getElementById('recording-state');
+        const previewState = document.getElementById('preview-state');
+        const cancelRecordingBtn = document.getElementById('cancel-recording-btn');
+        const stopRecordingBtn = document.getElementById('stop-recording-btn');
+        const discardPreviewBtn = document.getElementById('discard-preview-btn');
+        const playPreviewBtn = document.getElementById('play-preview-btn');
+        const previewPlayIcon = document.getElementById('preview-play-icon');
+        const previewProgress = document.getElementById('preview-progress');
+        const previewTime = document.getElementById('preview-time');
+        const previewAudio = document.getElementById('preview-audio');
+        const sendPreviewBtn = document.getElementById('send-preview-btn');
+        const visBars = document.querySelectorAll('.vis-bar');
+
+        const sidebar = document.getElementById('sidebar');
+        const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+        const menuBtn = document.getElementById('menu-btn');
+        const closeSidebarBtn = document.getElementById('close-sidebar-btn');
+
+        function toggleSidebar() {
+            const isOpen = !sidebar.classList.contains('-translate-x-full');
+            if (isOpen) {
+                sidebar.classList.add('-translate-x-full');
+                sidebarBackdrop.classList.add('opacity-0');
+                setTimeout(() => sidebarBackdrop.classList.add('hidden'), 300);
+            } else {
+                sidebarBackdrop.classList.remove('hidden');
+                void sidebarBackdrop.offsetWidth; 
+                sidebarBackdrop.classList.remove('opacity-0');
+                sidebar.classList.remove('-translate-x-full');
+            }
+        }
+
+        menuBtn.addEventListener('click', toggleSidebar);
+        closeSidebarBtn.addEventListener('click', toggleSidebar);
+        sidebarBackdrop.addEventListener('click', toggleSidebar);
+
+        let oldestMessageId = null;
+        let isFetchingHistory = false;
+        let allHistoryLoaded = false;
+        let initialLoadDone = false;
+        
+        let typingTimeout = null;
+        const typingUsers = new Set();
+
+        const savedName = localStorage.getItem('chat_username');
+        if (savedName) usernameInput.value = savedName;
+
+        socket.on('connect', () => {
+            const myName = usernameInput.value.trim() || 'guest';
+            socket.emit('username_change', myName);
+        });
+
+        socket.emit('request_history', null);
+
+        usernameInput.addEventListener('change', () => {
+            const newName = usernameInput.value.trim() || 'guest';
+            localStorage.setItem('chat_username', newName);
+            socket.emit('username_change', newName);
+        });
+
+        function getInitials(name) {
+            return name.substring(0, 2).toUpperCase();
+        }
+
+        socket.on('online_users', (users) => {
+            activeUsersList.innerHTML = '';
+            users.forEach(user => {
+                const isActiveUser = user === (usernameInput.value.trim() || 'guest');
+                const li = document.createElement('div');
+                li.className = 'flex items-center gap-3 p-3 hover:bg-gray-50 cursor-pointer transition-colors px-4';
+                li.innerHTML = `
+                    <div class="relative shrink-0">
+                        <div class="w-10 h-10 md:w-12 md:h-12 rounded-full bg-gray-100 flex items-center justify-center text-gray-700 font-bold border border-gray-200 shadow-sm text-sm md:text-base">
+                            ${getInitials(user)}
+                        </div>
+                        <div class="absolute bottom-0 right-0 w-3 h-3 md:w-3.5 md:h-3.5 bg-green-500 border-2 border-white rounded-full"></div>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h4 class="font-semibold text-gray-900 truncate text-sm md:text-base">${user} ${isActiveUser ? '(You)' : ''}</h4>
+                        <p class="text-[11px] md:text-xs text-gray-500 truncate">Active now</p>
+                    </div>
+                `;
+                activeUsersList.appendChild(li);
+            });
+        });
+
+        function buildReactionBadgesHtml(reactions, msgId) {
+            if (!reactions || reactions.length === 0) return '';
+            const currentName = usernameInput.value.trim() || 'guest';
+            
+            // Aggregate by emoji
+            const emojiMap = {};
+            reactions.forEach(r => {
+                if (!emojiMap[r.emoji]) emojiMap[r.emoji] = { count: 0, users: [] };
+                emojiMap[r.emoji].count++;
+                emojiMap[r.emoji].users.push(r.username);
+            });
+
+            let html = '<div class="reaction-badge-container">';
+            for (const [emoji, data] of Object.entries(emojiMap)) {
+                const isMine = data.users.includes(currentName);
+                html += `<span class="reaction-badge ${isMine ? 'my-reaction' : ''}" data-msg-id="${msgId}" data-emoji="${emoji}" title="${data.users.join(', ')}">
+                    <span>${emoji}</span>
+                    ${data.count > 1 ? `<span class="reaction-count">${data.count}</span>` : ''}
+                </span>`;
+            }
+            html += '</div>';
+            return html;
+        }
+
+        function createMessageElement(msg) {
+            const currentName = usernameInput.value.trim() || 'guest';
+            const isMine = msg.username === currentName;
+            
+            const msgContainer = document.createElement('div');
+            msgContainer.className = `msg-row ${isMine ? 'msg-mine' : 'msg-other'} flex w-full animate-pop-in ${isMine ? 'justify-end' : 'justify-start'} mb-1 sm:mb-2`;
+            msgContainer.setAttribute('data-msg-id', msg.id);
+            
+            let bubbleWrapper = '';
+            const reactions = msg.reactions || [];
+            const reactionBadges = buildReactionBadgesHtml(reactions, msg.id);
+
+            if (msg.type === 'image') {
+                bubbleWrapper = `<div class="relative"><img src="${msg.content}" alt="Image" class="w-full max-w-[200px] sm:max-w-[280px] rounded-2xl cursor-pointer hover:opacity-90 object-contain shadow-sm border border-gray-200" onclick="window.open(this.src)">${reactionBadges}</div>`;
+            } 
+            else if (msg.type === 'audio') {
+                const bubbleClasses = isMine 
+                    ? 'bg-messenger text-white rounded-[20px] rounded-br-[4px] shadow-sm'
+                    : 'bg-gray-100 text-gray-900 rounded-[20px] rounded-bl-[4px] border border-gray-200';
+                
+                const btnColor = isMine ? 'bg-white/20 hover:bg-white/30 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-800';
+                const trackColor = isMine ? 'bg-black/20' : 'bg-gray-300';
+                const progressColor = isMine ? 'bg-white' : 'bg-messenger';
+
+                const contentHtml = `
+                    <div class="flex items-center gap-2 sm:gap-3 min-w-[180px] sm:min-w-[220px] select-none">
+                        <button class="play-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors shrink-0 ${btnColor}">
+                            <i data-lucide="play" class="w-4 h-4 play-icon translate-x-[1px]"></i>
+                        </button>
+                        <div class="flex-1 h-1.5 rounded-full relative overflow-hidden ${trackColor} cursor-pointer group">
+                            <div class="progress-fill absolute top-0 left-0 h-full w-0 ${progressColor} transition-all duration-75"></div>
+                            <div class="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-white rounded-full shadow opacity-0 group-hover:opacity-100 transition-opacity" style="left: calc(0% - 5px);"></div>
+                        </div>
+                        <span class="text-[11px] sm:text-xs font-semibold time-display shrink-0 w-8 text-right opacity-90">0:00</span>
+                        <audio src="${msg.content}" class="hidden" preload="metadata"></audio>
+                    </div>
+                `;
+                bubbleWrapper = `<div class="relative"><div class="px-3 py-2 sm:px-4 sm:py-2.5 ${bubbleClasses}">${contentHtml}</div>${reactionBadges}</div>`;
+            } 
+            else {
+                const bubbleClasses = isMine 
+                    ? 'bg-messenger text-white rounded-[20px] rounded-br-[4px] shadow-sm'
+                    : 'bg-gray-100 text-gray-900 rounded-[20px] rounded-bl-[4px] border border-gray-200';
+                bubbleWrapper = `<div class="relative"><div class="px-3.5 py-2 sm:px-4 sm:py-2 text-[14px] sm:text-[15px] ${bubbleClasses}"><p class="break-words leading-relaxed">${msg.content}</p></div>${reactionBadges}</div>`;
+            }
+
+            const hoverTrigger = `<button class="reaction-hover-trigger" data-hover-react="${msg.id}" title="React"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg></button>`;
+
+            msgContainer.innerHTML = `
+                ${!isMine ? `
+                <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gray-200 flex items-center justify-center shrink-0 mr-1.5 sm:mr-2 self-end text-[10px] sm:text-xs font-bold text-gray-600 shadow-sm">
+                    ${getInitials(msg.username)}
+                </div>` : ''}
+                <div class="msg-bubble-col flex flex-col max-w-[85%] sm:max-w-[70%] md:max-w-[60%] ${isMine ? 'items-end' : 'items-start'}">
+                    ${!isMine ? `<span class="text-[10px] sm:text-[11px] text-gray-400 ml-2 sm:ml-3 mb-0.5 sm:mb-1 font-medium tracking-wide">${msg.username}</span>` : ''}
+                    ${bubbleWrapper}
+                    ${hoverTrigger}
+                </div>
+            `;
+
+            if (msg.type === 'audio') {
+                const playBtn = msgContainer.querySelector('.play-btn');
+                const playIcon = msgContainer.querySelector('.play-icon');
+                const audioEl = msgContainer.querySelector('audio');
+                const progress = msgContainer.querySelector('.progress-fill');
+                const timeDisplay = msgContainer.querySelector('.time-display');
+
+                const formatTime = (time) => {
+                    if (isNaN(time)) return "0:00";
+                    const mins = Math.floor(time / 60);
+                    const secs = Math.floor(time % 60).toString().padStart(2, '0');
+                    return `${mins}:${secs}`;
+                };
+
+                audioEl.addEventListener('loadedmetadata', () => {
+                    if(audioEl.duration !== Infinity) {
+                        timeDisplay.textContent = formatTime(audioEl.duration);
+                    }
+                });
+
+                audioEl.addEventListener('timeupdate', () => {
+                    const percent = (audioEl.currentTime / audioEl.duration) * 100;
+                    progress.style.width = `${percent}%`;
+                    msgContainer.querySelector('.w-2\\.5').style.left = `calc(${percent}% - 5px)`;
+                    timeDisplay.textContent = formatTime(audioEl.currentTime);
+                });
+
+                audioEl.addEventListener('ended', () => {
+                    playIcon.setAttribute('data-lucide', 'play');
+                    lucide.createIcons({ root: playBtn.parentElement });
+                    progress.style.width = '0%';
+                    msgContainer.querySelector('.w-2\\.5').style.left = `calc(0% - 5px)`;
+                    timeDisplay.textContent = formatTime(audioEl.duration);
+                });
+
+                playBtn.addEventListener('click', () => {
+                    if (audioEl.paused) {
+                        audioEl.play();
+                        playIcon.setAttribute('data-lucide', 'pause');
+                    } else {
+                        audioEl.pause();
+                        playIcon.setAttribute('data-lucide', 'play');
+                    }
+                    lucide.createIcons({ root: playBtn.parentElement });
+                });
+            }
+
+            lucide.createIcons({ root: msgContainer });
+            return msgContainer;
+        }
+
+        function renderTypingIndicator() {
+            if (typingUsers.size === 0) {
+                typingIndicator.classList.add('hidden');
+                return;
+            }
+            const users = Array.from(typingUsers);
+            let text = '';
+            if (users.length === 1) text = `${users[0]} is typing...`;
+            else if (users.length === 2) text = `${users[0]} and ${users[1]} are typing...`;
+            else text = `Several people are typing...`;
+            
+            typingText.textContent = text;
+            typingIndicator.classList.remove('hidden');
+            chatBox.appendChild(typingIndicator);
+            
+            const isScrolledToBottom = chatBox.scrollHeight - chatBox.clientHeight <= chatBox.scrollTop + 80;
+            if (isScrolledToBottom) chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        messageInput.addEventListener('input', () => {
+            const username = usernameInput.value.trim() || 'guest';
+            socket.emit('typing', username);
+            clearTimeout(typingTimeout);
+            typingTimeout = setTimeout(() => socket.emit('stop_typing', username), 2000);
+        });
+
+        socket.on('user_typing', (username) => {
+            typingUsers.add(username);
+            renderTypingIndicator();
+        });
+
+        socket.on('user_stopped_typing', (username) => {
+            typingUsers.delete(username);
+            renderTypingIndicator();
+        });
+
+        chatBox.addEventListener('scroll', () => {
+            if (chatBox.scrollTop <= 10 && oldestMessageId && !isFetchingHistory && !allHistoryLoaded && initialLoadDone) {
+                isFetchingHistory = true;
+                loadingHistory.classList.remove('hidden');
+                socket.emit('request_history', oldestMessageId);
+            }
+        });
+
+        socket.on('history_response', (data) => {
+            const { messages, isOlder } = data;
+            loadingHistory.classList.add('hidden');
+            
+            setTimeout(() => { isFetchingHistory = false; }, 200);
+
+            if (messages.length === 0) {
+                if (isOlder) allHistoryLoaded = true;
+                initialLoadDone = true;
+                return;
+            }
+
+            if (!isOlder) {
+                chatBox.innerHTML = '';
+                chatBox.appendChild(loadingHistory);
+                messages.forEach(msg => {
+                    storeReactions(msg.id, msg.reactions);
+                    chatBox.appendChild(createMessageElement(msg));
+                });
+                chatBox.appendChild(typingIndicator);
+                oldestMessageId = messages[0].id;
+                
+                requestAnimationFrame(() => {
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                    setTimeout(() => { initialLoadDone = true; }, 100);
+                });
+            } else {
+                const oldScrollHeight = chatBox.scrollHeight;
+                const fragment = document.createDocumentFragment();
+                
+                messages.forEach(msg => {
+                    storeReactions(msg.id, msg.reactions);
+                    fragment.appendChild(createMessageElement(msg));
+                });
+                chatBox.insertBefore(fragment, loadingHistory.nextSibling);
+                
+                chatBox.scrollTop = chatBox.scrollHeight - oldScrollHeight;
+                oldestMessageId = messages[0].id;
+            }
+        });
+
+        socket.on('chat_message', (msg) => {
+            typingUsers.delete(msg.username);
+            renderTypingIndicator();
+
+            storeReactions(msg.id, msg.reactions);
+            const isScrolledToBottom = chatBox.scrollHeight - chatBox.clientHeight <= chatBox.scrollTop + 80;
+            chatBox.insertBefore(createMessageElement(msg), typingIndicator);
+            
+            if (isScrolledToBottom || msg.username === (usernameInput.value.trim() || 'guest')) {
+                setTimeout(() => chatBox.scrollTop = chatBox.scrollHeight, 50);
+            }
+        });
+
+        imgBtn.addEventListener('click', () => imageInput.click());
+
+        imageInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const username = usernameInput.value.trim() || 'guest';
+            const formData = new FormData();
+            formData.append('image', file);
+
+            try {
+                const response = await fetch('/upload', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (data.url) socket.emit('chat_message', { username, content: data.url, type: 'image' });
+            } catch (error) {
+                console.error("Upload failed", error);
+            } finally {
+                imageInput.value = ''; 
+            }
+        });
+
+        // --- NEW: Multi-Stage Audio Recording & Preview ---
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
+        let isCancelled = false;
+        let audioBlobForPreview = null;
+        let audioPreviewBlobUrl = null;
+        let audioContext, analyser, visualizerFrameId;
+
+        function startVisualizer(stream) {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const source = audioContext.createMediaStreamSource(stream);
+            analyser = audioContext.createAnalyser();
+            analyser.fftSize = 64; 
+            source.connect(analyser);
+            const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+            function update() {
+                if (!isRecording) return;
+                analyser.getByteFrequencyData(dataArray);
+                
+                for (let i = 0; i < visBars.length; i++) {
+                    const value = dataArray[i * 3 + 2]; 
+                    const height = Math.max(4, (value / 255) * 24);
+                    visBars[i].style.height = `${height}px`;
+                }
+                visualizerFrameId = requestAnimationFrame(update);
+            }
+            update();
+        }
+
+        // Start Recording
+        micBtn.addEventListener('click', async () => {
+            if (isRecording || !audioOverlay.classList.contains('hidden')) return;
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+                isCancelled = false;
+
+                mediaRecorder.ondataavailable = (e) => {
+                    if (e.data.size > 0) audioChunks.push(e.data);
+                };
+
+                mediaRecorder.onstop = async () => {
+                    if(audioContext) audioContext.close();
+                    cancelAnimationFrame(visualizerFrameId);
+                    visBars.forEach(bar => bar.style.height = '4px');
+
+                    if (isCancelled) {
+                        audioOverlay.classList.add('hidden');
+                        return;
+                    }
+
+                    // Transition to Preview
+                    audioBlobForPreview = new Blob(audioChunks, { type: 'audio/webm' });
+                    audioPreviewBlobUrl = URL.createObjectURL(audioBlobForPreview);
+                    previewAudio.src = audioPreviewBlobUrl;
+                    
+                    recordingState.classList.add('hidden');
+                    previewState.classList.remove('hidden');
+                    
+                    previewPlayIcon.setAttribute('data-lucide', 'play');
+                    lucide.createIcons({ root: previewState });
+                    previewProgress.style.width = '0%';
+                    previewTime.textContent = '0:00';
+                };
+
+                mediaRecorder.start();
+                isRecording = true;
+                startVisualizer(stream);
+                
+                // Show recording UI overlay
+                audioOverlay.classList.remove('hidden');
+                recordingState.classList.remove('hidden');
+                previewState.classList.add('hidden');
+                lucide.createIcons({ root: recordingState });
+                
+            } catch (err) {
+                console.error('Microphone access denied:', err);
+                alert('Microphone access is required to send voice messages.');
+            }
+        });
+
+        // Cancel Recording
+        cancelRecordingBtn.addEventListener('click', () => {
+            isCancelled = true;
+            isRecording = false;
+            mediaRecorder.stop();
+            mediaRecorder.stream.getTracks().forEach(track => track.stop());
+        });
+
+        // Stop & Proceed to Preview
+        stopRecordingBtn.addEventListener('click', () => {
+            isRecording = false;
+            mediaRecorder.stop();
+            mediaRecorder.stream.getTracks().forEach(track => track.stop());
+        });
+
+        // --- Preview Logic ---
+        const formatPreviewTime = (time) => {
+            if (isNaN(time)) return "0:00";
+            const mins = Math.floor(time / 60);
+            const secs = Math.floor(time % 60).toString().padStart(2, '0');
+            return `${mins}:${secs}`;
+        };
+
+        previewAudio.addEventListener('loadedmetadata', () => {
+            if(previewAudio.duration !== Infinity) {
+                previewTime.textContent = formatPreviewTime(previewAudio.duration);
+            }
+        });
+
+        previewAudio.addEventListener('timeupdate', () => {
+            const percent = (previewAudio.currentTime / previewAudio.duration) * 100;
+            previewProgress.style.width = `${percent}%`;
+            previewTime.textContent = formatPreviewTime(previewAudio.currentTime);
+        });
+
+        previewAudio.addEventListener('ended', () => {
+            previewPlayIcon.setAttribute('data-lucide', 'play');
+            lucide.createIcons({ root: playPreviewBtn.parentElement });
+            previewProgress.style.width = '0%';
+            previewTime.textContent = formatPreviewTime(previewAudio.duration);
+        });
+
+        playPreviewBtn.addEventListener('click', () => {
+            if (previewAudio.paused) {
+                previewAudio.play();
+                previewPlayIcon.setAttribute('data-lucide', 'pause');
+            } else {
+                previewAudio.pause();
+                previewPlayIcon.setAttribute('data-lucide', 'play');
+            }
+            lucide.createIcons({ root: playPreviewBtn.parentElement });
+        });
+
+        discardPreviewBtn.addEventListener('click', () => {
+            previewAudio.pause();
+            previewAudio.removeAttribute('src');
+            URL.revokeObjectURL(audioPreviewBlobUrl);
+            audioBlobForPreview = null;
+            
+            audioOverlay.classList.add('hidden');
+            previewState.classList.add('hidden');
+        });
+
+        sendPreviewBtn.addEventListener('click', async () => {
+            if (!audioBlobForPreview) return;
+            
+            const originalIcon = sendPreviewBtn.innerHTML;
+            sendPreviewBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 sm:w-5 sm:h-5 animate-spin"></i>`;
+            sendPreviewBtn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('audio', audioBlobForPreview);
+            const username = usernameInput.value.trim() || 'guest';
+            
+            try {
+                const response = await fetch('/upload-audio', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (data.url) socket.emit('chat_message', { username, content: data.url, type: 'audio' });
+            } catch (error) {
+                console.error("Audio upload failed", error);
+                alert("Audio upload failed.");
+            } finally {
+                sendPreviewBtn.innerHTML = originalIcon;
+                sendPreviewBtn.disabled = false;
+                
+                previewAudio.pause();
+                previewAudio.removeAttribute('src');
+                URL.revokeObjectURL(audioPreviewBlobUrl);
+                audioBlobForPreview = null;
+                
+                audioOverlay.classList.add('hidden');
+                previewState.classList.add('hidden');
+            }
+        });
+
+        // --- REACTION SYSTEM ---
+        const reactionMenu = document.getElementById('reaction-menu');
+        const reactionOverlay = document.getElementById('reaction-overlay');
+        let longPressTimer = null;
+        let activeMessageId = null;
+        let longPressTriggered = false;
+
+        function showReactionMenu(msgId, x, y) {
+            activeMessageId = msgId;
+
+            // Position menu
+            const menuWidth = 270;
+            const menuHeight = 52;
+            let posX = x - menuWidth / 2;
+            let posY = y - menuHeight - 12;
+
+            // Keep within viewport
+            posX = Math.max(8, Math.min(posX, window.innerWidth - menuWidth - 8));
+            if (posY < 8) posY = y + 16;
+
+            reactionMenu.style.left = `${posX}px`;
+            reactionMenu.style.top = `${posY}px`;
+
+            // Show overlay & menu
+            reactionOverlay.classList.add('visible');
+            reactionMenu.classList.add('animating-in');
+
+            // Stagger animation for each emoji button
+            const buttons = reactionMenu.querySelectorAll('button');
+            buttons.forEach((btn, i) => {
+                btn.classList.remove('stagger');
+                void btn.offsetWidth;
+                btn.classList.add('stagger');
+                btn.style.animationDelay = `${i * 0.04}s`;
+            });
+
+            requestAnimationFrame(() => {
+                reactionMenu.classList.add('visible');
+            });
+        }
+
+        function hideReactionMenu() {
+            reactionMenu.classList.remove('visible');
+            reactionOverlay.classList.remove('visible');
+            setTimeout(() => {
+                reactionMenu.classList.remove('animating-in');
+                reactionMenu.querySelectorAll('button').forEach(btn => btn.classList.remove('stagger'));
+            }, 200);
+            activeMessageId = null;
+        }
+
+        // Close menu on overlay click
+        reactionOverlay.addEventListener('click', hideReactionMenu);
+
+        // Handle hover trigger click (desktop smiley icon)
+        chatBox.addEventListener('click', (e) => {
+            const trigger = e.target.closest('.reaction-hover-trigger');
+            if (!trigger) return;
+            e.stopPropagation();
+            const msgId = parseInt(trigger.dataset.hoverReact);
+            if (!msgId) return;
+            const rect = trigger.getBoundingClientRect();
+            showReactionMenu(msgId, rect.left + rect.width / 2, rect.top);
+        });
+
+        // Handle emoji selection
+        reactionMenu.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-emoji]');
+            if (!btn || !activeMessageId) return;
+
+            const emoji = btn.dataset.emoji;
+            const username = usernameInput.value.trim() || 'guest';
+
+            socket.emit('message_reaction', {
+                message_id: activeMessageId,
+                username,
+                emoji
+            });
+
+            hideReactionMenu();
+        });
+
+        // Handle click on existing reaction badges (toggle own reaction)
+        chatBox.addEventListener('click', (e) => {
+            const badge = e.target.closest('.reaction-badge');
+            if (!badge) return;
+
+            const msgId = parseInt(badge.dataset.msgId);
+            const emoji = badge.dataset.emoji;
+            const username = usernameInput.value.trim() || 'guest';
+
+            // If it's my reaction on this emoji, remove it; otherwise, react with this emoji
+            if (badge.classList.contains('my-reaction')) {
+                socket.emit('remove_reaction', { message_id: msgId, username });
+            } else {
+                socket.emit('message_reaction', { message_id: msgId, username, emoji });
+            }
+        });
+
+        // Long-press detection (touch)
+        chatBox.addEventListener('touchstart', (e) => {
+            const msgEl = e.target.closest('[data-msg-id]');
+            if (!msgEl) return;
+            // Don't trigger on buttons or interactive elements
+            if (e.target.closest('button, a, audio, .play-btn, .reaction-badge')) return;
+
+            const msgId = parseInt(msgEl.dataset.msgId);
+            if (!msgId) return;
+
+            longPressTriggered = false;
+            const touch = e.touches[0];
+            const startX = touch.clientX;
+            const startY = touch.clientY;
+
+            longPressTimer = setTimeout(() => {
+                longPressTriggered = true;
+                // Haptic feedback if available
+                if (navigator.vibrate) navigator.vibrate(30);
+                showReactionMenu(msgId, startX, startY);
+            }, 500);
+        }, { passive: true });
+
+        chatBox.addEventListener('touchmove', (e) => {
+            if (longPressTimer) {
+                clearTimeout(longPressTimer);
+                longPressTimer = null;
+            }
+        }, { passive: true });
+
+        chatBox.addEventListener('touchend', (e) => {
+            if (longPressTimer) {
+                clearTimeout(longPressTimer);
+                longPressTimer = null;
+            }
+            if (longPressTriggered) {
+                e.preventDefault();
+                longPressTriggered = false;
+            }
+        });
+
+        // Long-press detection (mouse — for desktop)
+        chatBox.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return; // left click only
+            const msgEl = e.target.closest('[data-msg-id]');
+            if (!msgEl) return;
+            if (e.target.closest('button, a, audio, .play-btn, .reaction-badge, img')) return;
+
+            const msgId = parseInt(msgEl.dataset.msgId);
+            if (!msgId) return;
+
+            longPressTriggered = false;
+
+            longPressTimer = setTimeout(() => {
+                longPressTriggered = true;
+                showReactionMenu(msgId, e.clientX, e.clientY);
+            }, 500);
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (longPressTimer) {
+                clearTimeout(longPressTimer);
+                longPressTimer = null;
+            }
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (longPressTimer) {
+                clearTimeout(longPressTimer);
+                longPressTimer = null;
+            }
+        });
+
+        // --- Reaction data store (in-memory per message) ---
+        const messageReactionsStore = {};
+
+        function storeReactions(msgId, reactions) {
+            messageReactionsStore[msgId] = reactions || [];
+        }
+
+        function updateReactionInStore(msgId, username, emoji) {
+            if (!messageReactionsStore[msgId]) messageReactionsStore[msgId] = [];
+            const reactions = messageReactionsStore[msgId];
+            // Remove existing reaction by this user
+            const idx = reactions.findIndex(r => r.username === username);
+            if (idx !== -1) reactions.splice(idx, 1);
+            // Add new
+            reactions.push({ username, emoji });
+        }
+
+        function removeReactionFromStore(msgId, username) {
+            if (!messageReactionsStore[msgId]) return;
+            messageReactionsStore[msgId] = messageReactionsStore[msgId].filter(r => r.username !== username);
+        }
+
+        function rerenderReactionBadges(msgId) {
+            const msgEl = chatBox.querySelector(`[data-msg-id="${msgId}"]`);
+            if (!msgEl) return;
+
+            const reactions = messageReactionsStore[msgId] || [];
+            // Find or create badge container
+            let container = msgEl.querySelector('.reaction-badge-container');
+            if (container) container.remove();
+
+            if (reactions.length > 0) {
+                const html = buildReactionBadgesHtml(reactions, msgId);
+                // Insert into the .relative wrapper inside the message
+                const relativeWrapper = msgEl.querySelector('.relative');
+                if (relativeWrapper) {
+                    relativeWrapper.insertAdjacentHTML('beforeend', html);
+                }
+            }
+        }
+
+        // Listen for real-time reactions
+        socket.on('new_reaction', (data) => {
+            const { message_id, username, emoji } = data;
+            updateReactionInStore(message_id, username, emoji);
+            rerenderReactionBadges(message_id);
+        });
+
+        socket.on('reaction_removed', (data) => {
+            const { message_id, username } = data;
+            removeReactionFromStore(message_id, username);
+            rerenderReactionBadges(message_id);
+        });
+
+        chatForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const content = messageInput.value.trim();
+            const username = usernameInput.value.trim() || 'guest';
+
+            if (content) {
+                socket.emit('chat_message', { username, content, type: 'text' });
+                socket.emit('stop_typing', username);
+                clearTimeout(typingTimeout);
+
+                messageInput.value = '';
+                if(window.innerWidth > 768) messageInput.focus();
+            }
+        });
+    </script>
+</body>
+</html>

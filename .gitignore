@@ -13,10 +13,7 @@ dist-ssr
 *.local
 
 uploads/
-uploads/
-public/
-public/uploads/
-package-lock.json
+/public/uploads/
 
 
 # Editor directories and files
