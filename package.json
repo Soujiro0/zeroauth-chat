@@ -4,7 +4,9 @@
   "description": "Instant real-time chat with zero account registration needed. Powered by device-bound UUIDs, live channel grids, WebRTC calling, and 7-day auto-pruning.",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "jest --forceExit --runInBand",
+    "test:unit": "jest tests/unit --forceExit",
+    "test:integration": "jest tests/integration --forceExit",
     "start": "node server.js",
     "build:client": "cd client && npm run build"
   },
@@ -36,5 +38,10 @@
     "sharp": "^0.34.5",
     "socket.io": "^4.8.3",
     "stream": "^0.0.3"
+  },
+  "devDependencies": {
+    "jest": "^30.4.2",
+    "socket.io-client": "^4.8.3",
+    "supertest": "^7.2.2"
   }
 }

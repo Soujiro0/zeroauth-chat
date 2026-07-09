@@ -1,0 +1,98 @@
+name: CI & Automated Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  quality-gate:
+    name: Run Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Root Dependencies
+        run: npm ci
+
+      - name: Install Client Dependencies
+        run: cd client && npm ci
+
+      - name: Run Backend Unit & Integration Tests
+        run: npm test
+
+      - name: Build Frontend Client
+        run: npm run build:client
+
+  release:
+    name: Create Release on Version Change
+    needs: quality-gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Extract Version from package.json
+        id: package-version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+          echo "tag=v${VERSION}" >> $GITHUB_OUTPUT
+          echo "Extracted target version: v${VERSION}"
+
+      - name: Check if Git Tag Already Exists
+        id: check-tag
+        run: |
+          if git rev-parse "refs/tags/${{ steps.package-version.outputs.tag }}" >/dev/null 2>&1; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+            echo "Tag ${{ steps.package-version.outputs.tag }} already exists. Skipping release."
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+            echo "Tag ${{ steps.package-version.outputs.tag }} does not exist. Proceeding with release."
+          fi
+
+      - name: Extract Release Notes from CHANGELOG.md
+        if: steps.check-tag.outputs.exists == 'false'
+        id: changelog
+        run: |
+          # Extract notes under the section matching the current version
+          awk -v ver="[${{ steps.package-version.outputs.version }}]" '
+            $0 ~ "^## " ver {flag=1; next}
+            $0 ~ "^## \\[" && flag {exit}
+            flag {print}
+          ' CHANGELOG.md > release_notes.txt
+          
+          if [ ! -s release_notes.txt ]; then
+            echo "Release automated from version bump in package.json to v${{ steps.package-version.outputs.version }}" > release_notes.txt
+          fi
+
+      - name: Create GitHub Release
+        if: steps.check-tag.outputs.exists == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.package-version.outputs.tag }}
+          name: ZeroAuth Chat ${{ steps.package-version.outputs.tag }}
+          body_path: release_notes.txt
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

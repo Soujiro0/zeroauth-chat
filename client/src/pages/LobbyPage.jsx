@@ -58,7 +58,7 @@ export const LobbyPage = () => {
                     <div className="w-8 h-8 bg-messenger rounded-xl flex items-center justify-center text-white shadow-sm">
                         <MessageSquare className="w-4 h-4" />
                     </div>
-                    <span className="font-extrabold text-base tracking-tight text-gray-900">Antigravity Chat</span>
+                    <span className="font-extrabold text-base tracking-tight text-gray-900">ZeroAuth Chat</span>
                 </div>
 
                 {step !== 'about' ? (

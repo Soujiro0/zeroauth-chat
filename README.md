@@ -24,29 +24,29 @@ A modern, instant mobile-UX messaging web application built with Node.js, Socket
 6. Open your browser and navigate to `http://localhost:5000` to launch the 2-step onboarding wizard.
 
 ## Screenshots & UI Walkthrough
-To view live examples of the application in action, place your captured screenshots inside the `screenshots/` directory using the filenames below:
+Here are live examples of the application in action from the `screenshots/` directory:
 
 ### 1. 2-Step Onboarding Wizard
-![Step 1: Display Name Entry](file:///screenshots/onboarding_step1_name.png)
+![Step 1: Display Name Entry](./screenshots/onboarding_step1_name.png)
 *Step 1: Clean, zero-registration display name entry.*
 
-![Step 2: Badge Customization & Live Preview](file:///screenshots/onboarding_step2_color_preview.png)
+![Step 2: Badge Customization & Live Preview](./screenshots/onboarding_step2_color_preview.png)
 *Step 2: Selecting custom avatar badge colors (`#0084FF`, `#10B981`, etc.) with real-time preview.*
 
 ### 2. Zero-Registration Architecture Info Screen
-![How It Works Screen](file:///screenshots/onboarding_about_screen.png)
+![How It Works Screen](./screenshots/onboarding_about_screen.png)
 *Dedicated info screen detailing ephemeral UUID storage and 7-day auto-pruning.*
 
 ### 3. Real-Time Grid & Channel Chat
-![Multi-Room Channels & Online Grid](file:///screenshots/chat_grid_online_users.png)
+![Multi-Room Channels & Online Grid](./screenshots/chat_grid_online_users.png)
 *Live multi-room channels (`#Global`, `#Tech`) alongside the global online peers grid.*
 
 ### 4. 1-Click Direct Messaging & WebRTC Calling
-![Direct Messaging & Voice/Video Call](file:///screenshots/direct_messaging_and_calls.png)
+![Direct Messaging & Voice/Video Call](./screenshots/direct_messaging_and_calls.png)
 *Instant 1-on-1 private messaging and peer-to-peer WebRTC voice/video calling.*
 
 ### 5. Optimized Rich Media & Glassmorphism Previews
-![Media Upload Progress & Fullscreen Modal](file:///screenshots/media_upload_and_preview.png)
+![Media Upload Progress & Fullscreen Modal](./screenshots/media_upload_and_preview.png)
 *Real-time upload progress ring and glassmorphism preview modal for compressed images and videos.*
 
 ## Commands

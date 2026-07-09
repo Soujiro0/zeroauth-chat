@@ -293,7 +293,7 @@ export const ChatLayout = ({ activeUsers = [], targetPeer = null, unreadCounts =
                                     <MessageSquare className="w-5 h-5" />
                                 </div>
                                 <div>
-                                    <h3 className="font-bold text-gray-900 text-sm sm:text-base leading-tight">Messenger Grid</h3>
+                                    <h3 className="font-bold text-gray-900 text-sm sm:text-base leading-tight">ZeroAuth Chat</h3>
                                     <p className="text-xs text-gray-500 font-medium">Select a room or contact</p>
                                 </div>
                             </div>
@@ -375,7 +375,7 @@ export const ChatLayout = ({ activeUsers = [], targetPeer = null, unreadCounts =
                             <div className="w-20 h-20 bg-messenger/10 rounded-full flex items-center justify-center mb-4 shadow-sm">
                                 <MessageSquare className="w-10 h-10 text-messenger" />
                             </div>
-                            <h2 className="text-2xl font-bold text-gray-900 mb-2">Welcome to Messenger Grid</h2>
+                            <h2 className="text-2xl font-bold text-gray-900 mb-2">Welcome to ZeroAuth Chat</h2>
                             <p className="text-gray-500 max-w-sm text-sm sm:text-base leading-relaxed">
                                 Select any channel or click on a connected peer from the sidebar to start direct messaging instantly.
                             </p>
