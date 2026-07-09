@@ -10,10 +10,17 @@ services:
     dockerContext: .
     plan: free
     healthCheckPath: /
-    disks:
-      - name: uploads-disk
-        mountPath: /app/uploads
-        sizeGB: 1
+    # ======================================================================
+    # Persistent Disk Storage (`disk:`)
+    # ======================================================================
+    # Note: On Render, persistent disks require a paid plan (`plan: starter` or above).
+    # On `plan: free`, uploaded media files live in ephemeral container memory during runtime.
+    # To enable persistent storage across restarts, change `plan: free` -> `plan: starter`
+    # and uncomment the singular `disk:` block below:
+    # disk:
+    #   name: uploads-disk
+    #   mountPath: /app/uploads
+    #   sizeGB: 1
     envVars:
       - key: PORT
         value: 5000
