@@ -1,9 +1,11 @@
+require('dotenv').config();
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
 
 require('./config/db'); // Self-initializes the DB connection
+const { pruneOldDMs } = require('./models/messageModel');
 const uploadRoutes = require('./routes/uploadRoutes');
 const socketManager = require('./sockets/socketManager');
 
@@ -30,6 +32,12 @@ socketManager(io);
 app.get('/{*splat}', (req, res) => {
     res.sendFile(path.join(__dirname, 'client', 'dist', 'index.html'));
 });
+
+// Run 7-day DM pruning on startup and schedule every 24 hours
+pruneOldDMs();
+setInterval(() => {
+    pruneOldDMs();
+}, 24 * 60 * 60 * 1000);
 
 const PORT = 3000;
 server.listen(PORT, '0.0.0.0', () => {

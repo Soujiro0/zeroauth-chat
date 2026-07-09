@@ -1,4 +1,4 @@
-export const Avatar = ({ name, size = 'md', active = false }) => {
+export const Avatar = ({ name, size = 'md', active = false, color = null }) => {
     const initials = (name || 'GU').substring(0, 2).toUpperCase();
     
     const sizes = {
@@ -13,7 +13,10 @@ export const Avatar = ({ name, size = 'md', active = false }) => {
 
     return (
         <div className="relative shrink-0">
-            <div className={`${sizes[size]} rounded-full bg-gray-100 flex items-center justify-center text-gray-700 font-bold border border-gray-200 shadow-sm`}>
+            <div 
+                className={`${sizes[size]} rounded-full flex items-center justify-center font-bold border shadow-sm transition-transform ${color ? 'text-white border-white/20' : 'bg-gray-100 text-gray-700 border-gray-200'}`}
+                style={color ? { backgroundColor: color } : undefined}
+            >
                 {initials}
             </div>
             {active && (

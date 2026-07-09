@@ -7,6 +7,7 @@ export const AppRouter = () => {
         <BrowserRouter>
             <Routes>
                 <Route path="/" element={<LobbyPage />} />
+                <Route path="/chat" element={<ChatPage />} />
                 <Route path="/chat/:roomId" element={<ChatPage />} />
             </Routes>
         </BrowserRouter>

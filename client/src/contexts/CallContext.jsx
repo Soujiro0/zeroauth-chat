@@ -126,7 +126,7 @@ export const CallProvider = ({ children }) => {
     useEffect(() => {
         if (!socket) return;
 
-        const handleCallIncoming = ({ callerSocketId, callerName, offer }) => {
+        const handleCallIncoming = ({ callerSocketId, callerName, callerUuid, offer }) => {
             if (callState !== 'idle' && callState !== 'ended') {
                 // Ignore if we're already busy
                 return;
@@ -135,7 +135,7 @@ export const CallProvider = ({ children }) => {
                 socket.emit('call_unavailable', { callerSocketId });
                 return;
             }
-            setRemotePeer({ username: callerName, socketId: callerSocketId, offer });
+            setRemotePeer({ username: callerName, socketId: callerSocketId, uuid: callerUuid, offer });
             setCallState('incoming');
             setEndReason(null);
             startRingtone('incoming');
@@ -203,7 +203,7 @@ export const CallProvider = ({ children }) => {
     }, [socket, callState, cleanupCall, startDurationTimer, startRingtone, stopRingtone]);
 
     // Core Actions
-    const initWebRTC = async (targetSocketId) => {
+    const initWebRTC = async (targetSocketId, targetUuid) => {
         const webrtc = new WebRTCService();
         webrtcRef.current = webrtc;
 
@@ -214,7 +214,7 @@ export const CallProvider = ({ children }) => {
         };
 
         webrtc.onIceCandidate = (candidate) => {
-            socket.emit('ice_candidate', { targetSocketId, candidate });
+            socket.emit('ice_candidate', { targetSocketId, targetUuid, candidate });
         };
 
         webrtc.onConnectionStateChange = (state) => {
@@ -240,15 +240,20 @@ export const CallProvider = ({ children }) => {
         setEndReason(null);
         startRingtone('outgoing');
 
-        const webrtc = await initWebRTC(targetUser.socketId);
+        const webrtc = await initWebRTC(targetUser.socketId, targetUser.uuid);
         if (webrtc) {
             const offer = await webrtc.createOffer();
             if (offer) {
-                socket.emit('call_offer', { targetSocketId: targetUser.socketId, offer, callerName: username });
+                socket.emit('call_offer', { 
+                    targetSocketId: targetUser.socketId, 
+                    targetUuid: targetUser.uuid, 
+                    offer, 
+                    callerName: username 
+                });
                 
                 // Timeout after 30s
                 timerRef.current = setTimeout(() => {
-                    socket.emit('call_end', { targetSocketId: targetUser.socketId });
+                    socket.emit('call_end', { targetSocketId: targetUser.socketId, targetUuid: targetUser.uuid });
                     cleanupCall('missed');
                 }, 30000);
             } else {
@@ -264,7 +269,7 @@ export const CallProvider = ({ children }) => {
         if (timerRef.current) clearTimeout(timerRef.current);
         stopRingtone();
 
-        const webrtc = await initWebRTC(remotePeer.socketId);
+        const webrtc = await initWebRTC(remotePeer.socketId, remotePeer.uuid);
         if (webrtc) {
             const answer = await webrtc.handleOffer(remotePeer.offer);
             if (answer) {
@@ -290,7 +295,7 @@ export const CallProvider = ({ children }) => {
 
     const endCall = () => {
         if (remotePeer) {
-            socket.emit('call_end', { targetSocketId: remotePeer.socketId });
+            socket.emit('call_end', { targetSocketId: remotePeer.socketId, targetUuid: remotePeer.uuid });
         }
         cleanupCall('completed');
     };

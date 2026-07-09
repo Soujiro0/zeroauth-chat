@@ -1,45 +1,50 @@
 # Database Schema Documentation
 
-This document outlines the structure of the MySQL database used by the Simple Messaging App, including the new modifications required for the **Private Chat Rooms** feature.
+This document outlines the MySQL database schema and configuration used by the application, including support for multi-room channels, direct messages (`dm_%`), rich media uploads, and our 7-day privacy auto-pruning policy.
 
-## Database Name
-`local_chat`
+---
+
+## Environment & Connection Configuration (`config/db.js`)
+The connection is configured dynamically using `dotenv` via `.env` (with fallbacks for local development):
+
+| Environment Variable | Default Value | Description |
+| :--- | :--- | :--- |
+| `DB_HOST` | `localhost` | MySQL Server hostname or IP |
+| `DB_PORT` | `3306` | MySQL Server port |
+| `DB_USER` | `root` | Database user account |
+| `DB_PASSWORD` | *(empty)* | Database user password |
+| `DB_NAME` | `local_chat` | Primary database name |
 
 ---
 
 ## 1. Table: `messages`
-Stores all the chat messages, including text, images, audio, and video.
+Stores all chat timeline records across global channels (`#Global`), topic channels (`#Tech`), and Direct Messages (`dm_[uuid1]_[uuid2]`).
 
 | Column Name | Data Type | Nullable | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `id` | INT (Auto Increment) | NO | | Primary Key. Unique identifier for the message. |
-| `room_id` | VARCHAR(50) | NO | 'global' | The unique identifier for the chat room. If no room is specified, it defaults to 'global'. |
-| `username` | VARCHAR(255) | NO | | The name of the user who sent the message. |
-| `content` | TEXT | NO | | The text content of the message, OR the relative URL for media uploads (e.g., `/uploads/videos/123.mp4`). |
-| `type` | ENUM('text', 'image', 'audio', 'video') | NO | 'text' | The type of the message payload. |
-| `created_at` | TIMESTAMP | NO | CURRENT_TIMESTAMP | The exact time the message was received by the database. |
+| `id` | `INT` (Auto Increment) | NO | | Primary Key. Unique identifier for the message. |
+| `room_id` | `VARCHAR(50)` | NO | `'global'` | Namespace identifier (`'global'`, custom channel name, or `'dm_[uuid1]_[uuid2]'`). |
+| `username` | `VARCHAR(255)` | NO | | Display name of the sender at the time of sending. |
+| `content` | `TEXT` | NO | | Text payload OR relative URL path for uploaded media (`/uploads/videos/...`). |
+| `type` | `ENUM('text', 'image', 'audio', 'video')` | NO | `'text'` | Payload media classification. |
+| `created_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | Exact timestamp when the message was inserted. |
 
-### Note on Migrations
-The following script was used to migrate the original schema to support rooms and video:
-```sql
-ALTER TABLE messages 
-ADD COLUMN room_id VARCHAR(50) NOT NULL DEFAULT 'global',
-MODIFY COLUMN type ENUM('text', 'image', 'audio', 'video') NOT NULL DEFAULT 'text';
-```
+### Retention & Auto-Pruning (`DM_PRUNE_DAYS=7`)
+Per our zero-registration privacy policy, messages inside Direct Message namespaces (`room_id LIKE 'dm_%'`) older than 7 days (`created_at < NOW() - INTERVAL 7 DAY`) are automatically purged from the `messages` table via periodic pruning checks (`pruneOldDMs`).
 
 ---
 
 ## 2. Table: `reactions`
-Stores emoji reactions attached to specific messages.
+Stores emoji reactions attached to specific message IDs.
 
 | Column Name | Data Type | Nullable | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `id` | INT (Auto Increment) | NO | | Primary Key. Unique identifier for the reaction record. |
-| `message_id` | INT | NO | | Foreign Key linking to `messages.id`. Determines which message was reacted to. |
-| `username` | VARCHAR(255) | NO | | The name of the user who reacted. |
-| `emoji` | VARCHAR(255) | NO | | The actual emoji string (e.g., '❤️', '😂'). |
-| `created_at` | TIMESTAMP | NO | CURRENT_TIMESTAMP | When the reaction was added. |
+| `id` | `INT` (Auto Increment) | NO | | Primary Key. Unique identifier for the reaction. |
+| `message_id` | `INT` | NO | | Foreign Key indexing back to `messages.id`. |
+| `username` | `VARCHAR(255)` | NO | | Display name of the reacting user. |
+| `emoji` | `VARCHAR(255)` | NO | | Emoji character payload (`❤️`, `😂`, `🔥`, etc.). |
+| `created_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | When the reaction was placed. |
 
-### Constraints
-- `message_id` is an index for fast lookups.
-- Typically, a unique constraint on `(message_id, username)` is enforced so a single user cannot leave multiple of the *same* reaction on a single message.
+### Indexes & Performance
+- `message_id` is indexed for fast join and lookup operations during history requests (`request_history`).
+- Toggling: If a user clicks an existing emoji reaction they already placed on the same `message_id`, the server deletes the existing record rather than inserting a duplicate.

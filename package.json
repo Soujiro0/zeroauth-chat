@@ -1,19 +1,34 @@
 {
-  "name": "simple-messaging-app",
+  "name": "zeroauth-chat",
   "version": "1.0.0",
-  "description": "",
+  "description": "Instant real-time chat with zero account registration needed. Powered by device-bound UUIDs, live channel grids, WebRTC calling, and 7-day auto-pruning.",
   "main": "server.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node server.js",
     "build:client": "cd client && npm run build"
   },
-  "keywords": [],
+  "keywords": [
+    "zeroauth-chat",
+    "no-account-needed",
+    "zero-registration",
+    "ephemeral-chat",
+    "webrtc-calling",
+    "socket-io",
+    "react",
+    "messenger-app",
+    "privacy-first",
+    "realtime-chat",
+    "nodejs",
+    "vite",
+    "mysql"
+  ],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
     "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "fluent-ffmpeg": "^2.1.3",
     "multer": "^2.1.1",

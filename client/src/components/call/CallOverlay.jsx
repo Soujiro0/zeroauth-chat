@@ -41,8 +41,10 @@ export const CallOverlay = () => {
                             <div className="absolute inset-[-20px] rounded-full animate-pulse-ring delay-300 border border-messenger/30"></div>
                         </>
                     )}
-                    <div className="w-32 h-32 rounded-full flex items-center justify-center text-5xl font-semibold tracking-wider border border-white/20 bg-white/10 backdrop-blur-xl shadow-2xl z-10 overflow-hidden relative">
-                        <div className="absolute inset-0 bg-gradient-to-tr from-messenger/30 to-indigo-500/30 opacity-60"></div>
+                    <div 
+                        className="w-32 h-32 rounded-full flex items-center justify-center text-5xl font-semibold tracking-wider border border-white/20 bg-white/10 backdrop-blur-xl shadow-2xl z-10 overflow-hidden relative"
+                        style={remotePeer.avatarColor ? { backgroundColor: remotePeer.avatarColor } : undefined}
+                    >
                         <span className="relative z-10 drop-shadow-md text-white">{initials}</span>
                     </div>
                 </div>

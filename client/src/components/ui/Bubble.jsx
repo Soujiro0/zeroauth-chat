@@ -160,10 +160,21 @@ export const Bubble = ({ message, onShowReactionMenu, onToggleReaction, onOpenPr
             onPointerUp={cancelLongPress}
             onPointerLeave={cancelLongPress}
         >
-            {!isMine && <Avatar name={message.username} size="sm" />}
+            {!isMine && <Avatar name={message.username} size="sm" color={message.senderColor} />}
             
             <div className={`flex flex-col max-w-[85%] sm:max-w-[70%] md:max-w-[60%] ${isMine ? 'items-end' : 'items-start'} ${!isMine ? 'ml-1.5 sm:ml-2' : ''}`}>
-                {!isMine && <span className="text-[10px] sm:text-[11px] text-gray-400 ml-2 sm:ml-3 mb-0.5 sm:mb-1 font-medium tracking-wide">{message.username}</span>}
+                {!isMine && (
+                    <div className="flex items-center gap-1.5 ml-2 sm:ml-3 mb-0.5 sm:mb-1">
+                        <span className="text-[10px] sm:text-[11px] font-bold" style={{ color: message.senderColor || '#64748B' }}>
+                            {message.username}
+                        </span>
+                        {message.senderTag && (
+                            <span className="text-[9px] sm:text-[10px] font-mono text-slate-400 bg-slate-100 px-1 py-0.2 rounded font-semibold">
+                                {message.senderTag}
+                            </span>
+                        )}
+                    </div>
+                )}
                 
                 <div className="relative">
                     {renderContent()}
